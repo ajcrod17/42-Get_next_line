@@ -1,0 +1,116 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   get_next_line.c                                    :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: acaldeir <acaldeir@student.42lisboa.com>   +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2025/11/17 09:04:54 by acaldeir          #+#    #+#             */
+/*   Updated: 2025/11/18 15:53:35 by acaldeir         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+#include "get_next_line.h"
+
+// Extracts a line from storage up to and including the newline character.
+// Returns the line and updates storage.
+static char	*extract_line(char **storage)
+{
+	char	*line;
+	char	*newline_pos;
+	char	*temp;
+	size_t	line_len;
+
+	if (!*storage)
+		return (NULL);
+	if (!**storage)
+		return (free(*storage), *storage = NULL, NULL);
+	newline_pos = ft_strchr(*storage, '\n');
+	if (newline_pos)
+	{
+		line_len = newline_pos - *storage + 1;
+		line = ft_substr(*storage, 0, line_len);
+		temp = ft_substr(*storage, line_len, ft_strlen(*storage) - line_len);
+		if (!line || !temp)
+			return (free(line), free(temp), free(*storage),
+				*storage = NULL, NULL);
+		return (free(*storage), *storage = temp, (!*storage || !**storage)
+			&& (free(*storage), *storage = NULL), line);
+	}
+	line = ft_substr(*storage, 0, ft_strlen(*storage));
+	if (!line)
+		return (free(*storage), *storage = NULL, NULL);
+	return (free(*storage), *storage = NULL, line);
+}
+
+// Reads from fd and appends to storage until newline is found or EOF is reached
+// Returns the updated storage.
+static char	*read_and_store(int fd, char *storage)
+{
+	char	*buffer;
+	char	*temp;
+	ssize_t	bytes_read;
+
+	buffer = malloc(BUFFER_SIZE + 1);
+	if (!buffer)
+		return (free(storage), NULL);
+	bytes_read = 1;
+	while (bytes_read > 0 && (!storage || !ft_strchr(storage, '\n')))
+	{
+		bytes_read = read(fd, buffer, BUFFER_SIZE);
+		if (bytes_read < 0)
+			return (free(buffer), free(storage), NULL);
+		buffer[bytes_read] = '\0';
+		temp = ft_strjoin(storage, buffer);
+		free(storage);
+		storage = temp;
+		if (!storage)
+			return (free(buffer), NULL);
+	}
+	free(buffer);
+	return (storage);
+}
+
+// Reads a line from the file descriptor 'fd' and returns it.
+char	*get_next_line(int fd)
+{
+	static char	*storage;
+	char		*line;
+
+	if (fd < 0 || BUFFER_SIZE <= 0)
+		return (NULL);
+	storage = read_and_store(fd, storage);
+	if (!storage)
+		return (NULL);
+	line = extract_line(&storage);
+	return (line);
+}
+
+//TESTING MAIN AND HELPER FUNCTIONS
+//===============================================
+/* 
+#include <fcntl.h>
+#include <stdio.h>
+
+int	main(void)
+{
+	int		fd;
+	char	*line;
+	int		line_count;
+
+	fd = open("test.txt", O_RDONLY);
+	if (fd < 0)
+	{
+		printf("Error opening file\n");
+		return (1);
+	}
+	line_count = 1;
+	while ((line = get_next_line(fd)))
+	{
+		printf("Line %d: %s", line_count++, line);
+		free(line);
+	}
+	close(fd);
+	return (0);
+} */
+
